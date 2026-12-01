@@ -7,6 +7,7 @@
 <title>HR Dashboard - Psikotes CFIT</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js"></script>
 
 <style>
 :root {
@@ -205,6 +206,129 @@ tr:last-child td {border-bottom:0}
     flex-direction:column;
   }
 }
+  /* ===== EXCEL PREVIEW MODAL ===== */
+
+#previewModal[hidden] {
+  display: none !important;
+}
+
+#previewModal:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.preview-container {
+  width: min(1500px, 100%);
+  height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.4);
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 22px;
+  background: #172338;
+  color: white;
+  border-bottom: 3px solid #d4a843;
+}
+
+.preview-header h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.preview-header p {
+  margin: 6px 0 0;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.preview-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.preview-actions button:last-child {
+  background: #475569;
+}
+
+.preview-table-wrap {
+  flex: 1;
+  overflow: auto;
+  background: #f8fafc;
+}
+
+#previewTable {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+#previewTable th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1e3a5f;
+  color: white;
+  padding: 12px 14px;
+  white-space: nowrap;
+  border: 1px solid #cbd5e1;
+}
+
+#previewTable td {
+  padding: 10px 14px;
+  white-space: nowrap;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+#previewTable tbody tr:nth-child(even) {
+  background: #eff6ff;
+}
+
+#previewTable tbody tr:hover {
+  background: #fef3c7;
+}
+
+@media(max-width:650px) {
+  #previewModal:not([hidden]) {
+    padding: 5px;
+  }
+
+  .preview-container {
+    height: 96vh;
+  }
+
+  .preview-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .preview-actions {
+    width: 100%;
+  }
+
+  .preview-actions button {
+    flex: 1;
+  }
+}
+
+/* ===== END EXCEL PREVIEW MODAL ===== */
 </style>
 </head>
 
@@ -266,15 +390,15 @@ tr:last-child td {border-bottom:0}
       <option value="">Semua Kategori IQ</option>
     </select>
   </div>
-    <div class="export-controls">
-  <button onclick="exportExcel(false)">
-    Export Rekap Excel
+  <div class="export-controls">
+  <button onclick="bukaPratinjau(false)">
+    Lihat Rekap
   </button>
 
   <button id="btnExportDetail"
-    onclick="exportExcel(true)"
+    onclick="bukaPratinjau(true)"
     hidden>
-    Export Detail Excel
+    Lihat Detail Jawaban
   </button>
 </div>
 </div>
@@ -300,6 +424,37 @@ tr:last-child td {border-bottom:0}
     </div>
   </main>
 </section>
+  <!-- MODAL PRATINJAU EXCEL -->
+<div id="previewModal" hidden>
+  <div class="preview-container">
+
+    <div class="preview-header">
+      <div>
+        <h2 id="previewTitle">Pratinjau Rekap Psikotes CFIT</h2>
+        <p id="previewInfo">Memuat data laporan...</p>
+      </div>
+
+      <div class="preview-actions">
+        <button onclick="downloadPreviewExcel()">
+          Download Excel
+        </button>
+
+        <button onclick="tutupPratinjau()">
+          Tutup
+        </button>
+      </div>
+    </div>
+
+    <div class="preview-table-wrap">
+      <table id="previewTable">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+<!-- AKHIR MODAL PRATINJAU EXCEL -->
 
 <script>
 const API = "https://script.google.com/macros/s/AKfycbzBIKBwOqgjpx1tFQ2fvkVCYmFApJfq4vlwdRZ2ImOCbV1RZNb5ARDV87XteF8A-hTGdA/exec";
@@ -529,14 +684,94 @@ function lihatDetail(id) {
   const el = $(id);
   el.hidden = !el.hidden;
 }
-  
-function exportExcel(includeDetails = false) {
-  if (typeof XLSX === "undefined") {
-    alert("Library Excel belum berhasil dimuat.");
+ // ===== EXCEL PREVIEW =====
+
+let previewIncludeDetails = false;
+
+function bukaPratinjau(includeDetails = false) {
+
+  // Detail jawaban hanya untuk HR Admin.
+  if (includeDetails && role !== "HR_ADMIN") {
+    alert("Anda tidak memiliki akses melihat detail jawaban.");
     return;
   }
 
-  // Detail jawaban hanya boleh diekspor oleh HR Admin.
+  const q = $("search").value.trim().toLowerCase();
+  const kategoriDipilih = $("filterKategori").value;
+
+  const iNama = indexHeader("Nama");
+  const iToken = indexHeader("Token");
+  const iKategori = indexHeader("Kategori");
+
+  // Terapkan pencarian dan filter dashboard.
+  const hasilFilter = peserta.filter(row => {
+
+    const cocokCari =
+      String(row[iNama] || "").toLowerCase().includes(q) ||
+      String(row[iToken] || "").toLowerCase().includes(q);
+
+    const cocokKategori =
+      !kategoriDipilih ||
+      String(row[iKategori] || "").trim() === kategoriDipilih;
+
+    return cocokCari && cocokKategori;
+  });
+
+  if (!hasilFilter.length) {
+    alert("Tidak ada data peserta untuk ditampilkan.");
+    return;
+  }
+
+  previewIncludeDetails = includeDetails;
+
+  const jumlahKolom = includeDetails ? headers.length : 7;
+  const headerPreview = headers.slice(0, jumlahKolom);
+
+  $("previewTitle").textContent = includeDetails
+    ? "Pratinjau Detail Jawaban Psikotes CFIT"
+    : "Pratinjau Rekap Psikotes CFIT";
+
+  $("previewInfo").textContent =
+    hasilFilter.length + " peserta | " +
+    (includeDetails ? "Data lengkap beserta jawaban" : "Data rekap hasil");
+
+  const thead = $("previewTable").querySelector("thead");
+  const tbody = $("previewTable").querySelector("tbody");
+
+  // Buat header tabel.
+  thead.innerHTML = `
+    <tr>
+      ${headerPreview.map(h => `<th>${aman(h)}</th>`).join("")}
+    </tr>
+  `;
+
+  // Buat isi tabel.
+  tbody.innerHTML = hasilFilter.map(row => `
+    <tr>
+      ${row.slice(0, jumlahKolom).map(value =>
+        `<td>${aman(value || "-")}</td>`
+      ).join("")}
+    </tr>
+  `).join("");
+
+  $("previewModal").hidden = false;
+}
+
+function tutupPratinjau() {
+  $("previewModal").hidden = true;
+}
+
+function downloadPreviewExcel() {
+  exportExcel(previewIncludeDetails);
+}
+
+// ===== END EXCEL PREVIEW ===== 
+async function exportExcel(includeDetails = false) {
+  if (typeof ExcelJS === "undefined") {
+    alert("Library ExcelJS belum berhasil dimuat.");
+    return;
+  }
+
   if (includeDetails && role !== "HR_ADMIN") {
     alert("Anda tidak memiliki akses ekspor detail.");
     return;
@@ -545,11 +780,10 @@ function exportExcel(includeDetails = false) {
   const q = $("search").value.trim().toLowerCase();
   const kategoriDipilih = $("filterKategori").value;
 
-  const iToken = indexHeader("Token");
   const iNama = indexHeader("Nama");
+  const iToken = indexHeader("Token");
   const iKategori = indexHeader("Kategori");
 
-  // Mengikuti pencarian dan filter dashboard.
   const hasilFilter = peserta.filter(row => {
     const cocokCari =
       String(row[iNama] || "").toLowerCase().includes(q) ||
@@ -563,43 +797,242 @@ function exportExcel(includeDetails = false) {
   });
 
   if (!hasilFilter.length) {
-    alert("Tidak ada data peserta untuk diekspor.");
+    alert("Tidak ada data untuk diunduh.");
     return;
   }
 
-  // Rekap hanya mengambil tujuh kolom ringkasan.
-  const jumlahKolom = includeDetails ? headers.length : 7;
-  const headerExcel = headers.slice(0, jumlahKolom);
+  try {
+    const jumlahKolom = includeDetails ? headers.length : 7;
+    const headerExcel = headers.slice(0, jumlahKolom);
+    const dataExcel = hasilFilter.map(row =>
+      row.slice(0, jumlahKolom)
+    );
 
-  const dataExcel = hasilFilter.map(row =>
-    row.slice(0, jumlahKolom)
-  );
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "HR Department - DPG";
+    workbook.subject = "Laporan Psikotes CFIT";
+    workbook.created = new Date();
 
-  const worksheet = XLSX.utils.aoa_to_sheet([
-    headerExcel,
-    ...dataExcel
-  ]);
+    const sheet = workbook.addWorksheet(
+      includeDetails ? "Detail Jawaban" : "Rekap Hasil",
+      {
+        views: [{ state: "frozen", ySplit: 5 }]
+      }
+    );
 
-  // Lebar kolom agar data lebih mudah dibaca.
-  worksheet["!cols"] = headerExcel.map((h, i) => ({
-    wch: i < 3 ? 22 : 15
-  }));
+    const lastCol = headerExcel.length;
 
-  const workbook = XLSX.utils.book_new();
+    // Header laporan
+    sheet.mergeCells(1, 2, 1, lastCol);
+    sheet.getCell("B1").value = "PT DHARMA PERKASA GEMILANG";
+    sheet.getRow(1).height = 42;
+    sheet.getCell("B1").font = {
+      bold: true,
+      size: 16,
+      color: { argb: "FFFFFFFF" }
+    };
+    sheet.getCell("A1").alignment = {
+      vertical: "middle",
+      horizontal: "center"
+    };
+    sheet.getCell("A1").fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF172338" }
+    };
+    sheet.getRow(1).height = 32;
 
-  XLSX.utils.book_append_sheet(
-    workbook,
-    worksheet,
-    includeDetails ? "Detail Jawaban" : "Rekap Hasil"
-  );
+    sheet.mergeCells(2, 1, 2, lastCol);
+    sheet.getCell("A2").value = includeDetails
+      ? "LAPORAN DETAIL JAWABAN PSIKOTES CFIT"
+      : "LAPORAN REKAP HASIL PSIKOTES CFIT";
 
-  const tanggal = new Date().toISOString().slice(0, 10);
+    sheet.getCell("A2").font = {
+      bold: true,
+      size: 13,
+      color: { argb: "FF172338" }
+    };
+    sheet.getCell("A2").alignment = {
+      horizontal: "center",
+      vertical: "middle"
+    };
+    sheet.getRow(2).height = 25;
 
-  const namaFile = includeDetails
-    ? `CFIT3B_Detail_${tanggal}.xlsx`
-    : `CFIT3B_Rekap_${tanggal}.xlsx`;
+    sheet.mergeCells(3, 1, 3, lastCol);
+    sheet.getCell("A3").value =
+      "Tanggal laporan: " + new Date().toLocaleString("id-ID");
 
-  XLSX.writeFile(workbook, namaFile);
+    sheet.getCell("A3").font = {
+      italic: true,
+      size: 10,
+      color: { argb: "FF64748B" }
+    };
+    sheet.getCell("A3").alignment = {
+      horizontal: "center"
+    };
+
+    sheet.mergeCells(4, 1, 4, lastCol);
+    sheet.getCell("A4").value =
+      "Jumlah peserta: " + hasilFilter.length;
+
+    sheet.getCell("A4").font = {
+      bold: true,
+      size: 10,
+      color: { argb: "FF334155" }
+    };
+
+    // Header tabel
+    const headerRow = sheet.getRow(5);
+    headerRow.values = headerExcel;
+    headerRow.height = 30;
+
+    headerRow.eachCell(cell => {
+      cell.font = {
+        bold: true,
+        color: { argb: "FFFFFFFF" },
+        size: 10
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1E3A5F" }
+      };
+      cell.alignment = {
+        horizontal: "center",
+        vertical: "middle",
+        wrapText: true
+      };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFD4A843" } },
+        bottom: { style: "thin", color: { argb: "FFD4A843" } },
+        left: { style: "thin", color: { argb: "FFD4A843" } },
+        right: { style: "thin", color: { argb: "FFD4A843" } }
+      };
+    });
+
+    // Isi data
+    dataExcel.forEach((row, index) => {
+      const excelRow = sheet.addRow(row);
+
+      excelRow.height = 22;
+
+      excelRow.eachCell(cell => {
+        cell.font = {
+          size: 10,
+          color: { argb: "FF334155" }
+        };
+
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: {
+            argb: index % 2 === 0 ? "FFFFFFFF" : "FFEFF6FF"
+          }
+        };
+
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: "left"
+        };
+
+        cell.border = {
+          bottom: {
+            style: "hair",
+            color: { argb: "FFCBD5E1" }
+          }
+        };
+      });
+    });
+
+    // Lebar kolom
+    headerExcel.forEach((h, index) => {
+      sheet.getColumn(index + 1).width =
+        index === 0 ? 23 :
+        index === 1 ? 18 :
+        index === 2 ? 28 : 16;
+    });
+
+    // Filter tabel
+    sheet.autoFilter = {
+      from: { row: 5, column: 1 },
+      to: { row: 5 + dataExcel.length, column: lastCol }
+    };
+
+    // Aksen emas pada bagian atas
+    sheet.getRow(1).eachCell(cell => {
+      cell.border = {
+        bottom: {
+          style: "medium",
+          color: { argb: "FFD4A843" }
+        }
+      };
+    });
+
+    // Tambahkan logo DPG
+    try {
+      const response = await fetch("assets/logos/dpg-logo.webp");
+
+      if (response.ok) {
+        const blob = await response.blob();
+        const imageUrl = URL.createObjectURL(blob);
+
+        const image = new Image();
+
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = imageUrl;
+        });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(image, 0, 0);
+
+        const base64 = canvas.toDataURL("image/png").split(",")[1];
+
+        const imageId = workbook.addImage({
+          base64,
+          extension: "png"
+        });
+
+        sheet.addImage(imageId, {
+          tl: { col: 0.15, row: 0.15 },
+          ext: { width: 48, height: 48 }
+        });
+
+        URL.revokeObjectURL(imageUrl);
+      }
+    } catch (logoError) {
+      console.warn("Logo DPG tidak berhasil dimuat:", logoError);
+    }
+
+    // Unduh file
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const tanggal = new Date().toISOString().slice(0, 10);
+
+    link.href = url;
+    link.download = includeDetails
+      ? `Psikotes_CFIT_Detail_${tanggal}.xlsx`
+      : `Psikotes_CFIT_Rekap_${tanggal}.xlsx`;
+
+    link.click();
+    URL.revokeObjectURL(url);
+
+  } catch (error) {
+    console.error(error);
+    alert("Gagal membuat file Excel. Periksa koneksi internet dan coba lagi.");
+  }
 }
 
 window.onload = function() {
