@@ -119,7 +119,33 @@ main {width:min(1400px,94%);margin:30px auto}
   align-items:center;
   margin-bottom:16px;
 }
-.toolbar input {max-width:400px}
+.toolbar-controls {
+  display:flex;
+  gap:10px;
+  width:min(600px,100%);
+}
+
+.toolbar-controls input,
+.toolbar-controls select {
+  flex:1;
+  min-width:0;
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--border);
+  padding:12px;
+  border-radius:8px;
+}
+
+.toolbar-controls select {
+  cursor:pointer;
+}
+
+@media(max-width:650px) {
+  .toolbar-controls {
+    width:100%;
+    flex-direction:column;
+  }
+}
 .table-wrap {
   overflow:auto;
   border:1px solid var(--border);
@@ -160,7 +186,7 @@ tr:last-child td {border-bottom:0}
   .cards {grid-template-columns:1fr}
   header {align-items:flex-start}
   .toolbar {align-items:stretch;flex-direction:column}
-  .toolbar input {max-width:none}
+  
 }
 </style>
 </head>
@@ -212,11 +238,19 @@ tr:last-child td {border-bottom:0}
       </div>
     </div>
 
-    <div class="toolbar">
-      <h3>Hasil Psikotes Peserta</h3>
-      <input id="search" placeholder="Cari nama atau token..."
-        oninput="tampilkanTabel()">
-    </div>
+  <div class="toolbar">
+  <h3>Hasil Psikotes Peserta</h3>
+
+  <div class="toolbar-controls">
+    <input id="search"
+      placeholder="Cari nama atau token..."
+      oninput="tampilkanTabel()">
+
+    <select id="filterKategori" onchange="tampilkanTabel()">
+      <option value="">Semua Kategori IQ</option>
+    </select>
+  </div>
+</div>
 
     <div id="message">Memuat data...</div>
 
@@ -314,6 +348,7 @@ async function muatData() {
 
     headers = result.headers || [];
     peserta = result.data || [];
+    isiFilterKategori();
 
     $("totalPeserta").textContent = peserta.length;
     $("hasilPeserta").textContent = peserta.length;
@@ -334,6 +369,22 @@ async function muatData() {
 function indexHeader(nama) {
   return headers.indexOf(nama);
 }
+  function isiFilterKategori() {
+  const select = $("filterKategori");
+  const iKategori = indexHeader("Kategori");
+
+  const kategori = [...new Set(
+    peserta
+      .map(row => String(row[iKategori] || "").trim())
+      .filter(Boolean)
+  )].sort((a,b) => a.localeCompare(b, "id"));
+
+  select.innerHTML =
+    '<option value="">Semua Kategori IQ</option>' +
+    kategori.map(k =>
+      `<option value="${aman(k)}">${aman(k)}</option>`
+    ).join("");
+}
 
 function tampilkanTabel() {
   const q = $("search").value.toLowerCase();
@@ -346,10 +397,19 @@ function tampilkanTabel() {
   const iKategori = indexHeader("Kategori");
   const iMath = indexHeader("Skor Math");
 
-  const hasil = peserta.filter(row =>
+ const kategoriDipilih = $("filterKategori").value;
+
+const hasil = peserta.filter(row => {
+  const cocokCari =
     String(row[iNama] || "").toLowerCase().includes(q) ||
-    String(row[iToken] || "").toLowerCase().includes(q)
-  );
+    String(row[iToken] || "").toLowerCase().includes(q);
+
+  const cocokKategori =
+    !kategoriDipilih ||
+    String(row[iKategori] || "").trim() === kategoriDipilih;
+
+  return cocokCari && cocokKategori;
+});
 
   $("tableBody").innerHTML = hasil.map((row,index) => {
     const detailId = "detail-" + index;
