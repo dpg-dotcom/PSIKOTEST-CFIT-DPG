@@ -2,113 +2,394 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HR Dashboard - CFIT 3B</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0b1220;
-      color: #e5e7eb;
-      font-family: Arial, sans-serif;
-    }
-    .login {
-      width: min(420px, 92%);
-      padding: 36px;
-      text-align: center;
-      background: #172338;
-      border: 1px solid #334155;
-      border-radius: 16px;
-    }
-    h1 { margin: 0 0 10px; font-size: 24px; }
-    p { color: #aab7ca; line-height: 1.6; }
-    #googleButton {
-      display: flex;
-      justify-content: center;
-      margin-top: 28px;
-    }
-    #status {
-      margin-top: 20px;
-      font-size: 14px;
-      overflow-wrap: anywhere;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Dashboard - CFIT 3B</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<style>
+:root {
+  --bg:#0b1220;
+  --panel:#172338;
+  --panel2:#1e2d45;
+  --border:#334155;
+  --text:#e5e7eb;
+  --muted:#9caec4;
+  --blue:#3b82f6;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+button,input {font:inherit}
+button {
+  cursor:pointer;
+  border:0;
+  border-radius:8px;
+  padding:11px 16px;
+  background:var(--blue);
+  color:white;
+}
+button:disabled {opacity:.5;cursor:wait}
+input {
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--border);
+  padding:12px;
+  border-radius:8px;
+  width:100%;
+}
+.login-wrap {
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:20px;
+}
+.login {
+  width:min(440px,100%);
+  padding:35px;
+  text-align:center;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:18px;
+}
+.login p {color:var(--muted);line-height:1.6}
+#googleButton {display:flex;justify-content:center;margin-top:25px}
+#status {margin-top:18px;font-size:14px}
+#dashboard {display:none}
+header {
+  padding:20px 5%;
+  background:var(--panel);
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+}
+header h2 {margin:0;font-size:21px}
+header small {color:var(--muted)}
+main {width:min(1400px,94%);margin:30px auto}
+.cards {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+  margin-bottom:25px;
+}
+.card {
+  padding:22px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;
+}
+.card small {color:var(--muted)}
+.card strong {display:block;font-size:28px;margin-top:10px}
+.toolbar {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:center;
+  margin-bottom:16px;
+}
+.toolbar input {max-width:400px}
+.table-wrap {
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--panel);
+}
+table {width:100%;border-collapse:collapse;min-width:850px}
+th,td {
+  padding:14px;
+  text-align:left;
+  border-bottom:1px solid var(--border);
+  font-size:14px;
+}
+th {background:var(--panel2);color:#cbd5e1}
+tr:last-child td {border-bottom:0}
+.muted {color:var(--muted)}
+.detail {
+  margin-top:8px;
+  padding:12px;
+  background:var(--panel2);
+  border-radius:8px;
+}
+.answer-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(110px,1fr));
+  gap:8px;
+  margin-top:12px;
+}
+.answer {
+  padding:9px;
+  border:1px solid var(--border);
+  border-radius:7px;
+  font-size:12px;
+}
+.answer b {display:block;margin-bottom:5px}
+#message {margin:20px 0;color:var(--muted)}
+@media(max-width:650px) {
+  .cards {grid-template-columns:1fr}
+  header {align-items:flex-start}
+  .toolbar {align-items:stretch;flex-direction:column}
+  .toolbar input {max-width:none}
+}
+</style>
 </head>
+
 <body>
-  <main class="login">
+
+<section class="login-wrap" id="loginSection">
+  <div class="login">
     <h1>HR Dashboard</h1>
     <p>CFIT 3B — Sistem Pengelolaan Hasil Psikotes</p>
-    <p>Silakan masuk menggunakan akun Google HR yang telah terdaftar.</p>
-
+    <p>Masuk menggunakan akun Google HR yang terdaftar.</p>
     <div id="googleButton"></div>
-    <div id="status"></div>
+    <div id="status">Silakan login untuk melanjutkan.</div>
+  </div>
+</section>
+
+<section id="dashboard">
+  <header>
+    <div>
+      <h2>CFIT 3B | HR Dashboard</h2>
+      <small id="account"></small>
+    </div>
+    <button onclick="muatData()">Muat Ulang</button>
+  </header>
+
+  <main>
+    <div class="cards">
+      <div class="card">
+        <small>Total Peserta</small>
+        <strong id="totalPeserta">0</strong>
+      </div>
+      <div class="card">
+        <small>Peserta dengan Hasil</small>
+        <strong id="hasilPeserta">0</strong>
+      </div>
+      <div class="card">
+        <small>Data Terakhir</small>
+        <strong id="dataTerakhir" style="font-size:17px">-</strong>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <h3>Hasil Psikotes Peserta</h3>
+      <input id="search" placeholder="Cari nama atau token..."
+        oninput="tampilkanTabel()">
+    </div>
+
+    <div id="message">Memuat data...</div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Waktu</th>
+            <th>Token</th>
+            <th>Nama Peserta</th>
+            <th>Total</th>
+            <th>IQ</th>
+            <th>Kategori</th>
+            <th>Skor Math</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
   </main>
+</section>
 
 <script>
 const API = "https://script.google.com/macros/s/AKfycbxSHzEM62be9NC9y173hRWqIdjxLArsoWGxMStoSb2cN_n_brQgrAPxuLQ6eeoYHvtARw/exec";
 
-const CLIENT_ID = "466817413435-lopn47f7oscsj65rflkb14mutrmmekfh.apps.googleusercontent.com";
+const CLIENT_ID = "GANTI_DENGAN_CLIENT_ID_CFITHR_WEB";
 
-const statusEl = document.getElementById("status");
+let idToken = "";
+let headers = [];
+let peserta = [];
+
+const $ = id => document.getElementById(id);
+
+function aman(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
 
 async function api(body) {
   const response = await fetch(API, {
-    method: "POST",
-    headers: {
-      "Content-Type": "text/plain;charset=utf-8"
-    },
-    body: JSON.stringify(body)
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(body)
   });
   return response.json();
 }
 
 async function handleCredential(response) {
-  statusEl.textContent = "Memverifikasi akun HR...";
+  $("status").textContent = "Memverifikasi akun HR...";
 
   try {
     const result = await api({
-      action: "hrAuth",
-      idToken: response.credential
+      action:"hrAuth",
+      idToken:response.credential
     });
 
     if (!result.ok) {
-      statusEl.textContent = result.msg || "Akses ditolak.";
+      $("status").textContent = result.msg;
       return;
     }
 
-    statusEl.textContent = "Login berhasil. Akun: " + result.email;
+    idToken = response.credential;
 
-    // Dashboard HR akan kita pasang pada langkah berikutnya.
-    sessionStorage.setItem("cfit_hr_token", response.credential);
-    sessionStorage.setItem("cfit_hr_email", result.email);
+    $("loginSection").style.display = "none";
+    $("dashboard").style.display = "block";
+    $("account").textContent = "Login sebagai " + result.email;
 
-  } catch (error) {
-    statusEl.textContent = "Gagal menghubungi server. Periksa koneksi.";
+    await muatData();
+
+  } catch(error) {
+    $("status").textContent = "Gagal menghubungi server.";
   }
 }
 
-window.onload = function () {
+async function muatData() {
+  $("message").textContent = "Mengambil data peserta...";
+  $("tableBody").innerHTML = "";
+
+  try {
+    const result = await api({
+      action:"hrData",
+      idToken:idToken
+    });
+
+    if (!result.ok) {
+      $("message").textContent = result.msg;
+      return;
+    }
+
+    headers = result.headers || [];
+    peserta = result.data || [];
+
+    $("totalPeserta").textContent = peserta.length;
+    $("hasilPeserta").textContent = peserta.length;
+    $("dataTerakhir").textContent =
+      peserta.length ? peserta[peserta.length-1][0] : "-";
+
+    $("message").textContent =
+      peserta.length ? "" : "Belum ada hasil peserta.";
+
+    tampilkanTabel();
+
+  } catch(error) {
+    $("message").textContent =
+      "Gagal mengambil data. Periksa koneksi atau deployment.";
+  }
+}
+
+function indexHeader(nama) {
+  return headers.indexOf(nama);
+}
+
+function tampilkanTabel() {
+  const q = $("search").value.toLowerCase();
+
+  const iWaktu = indexHeader("Waktu");
+  const iToken = indexHeader("Token");
+  const iNama = indexHeader("Nama");
+  const iTotal = indexHeader("Total");
+  const iIQ = indexHeader("IQ");
+  const iKategori = indexHeader("Kategori");
+  const iMath = indexHeader("Skor Math");
+
+  const hasil = peserta.filter(row =>
+    String(row[iNama] || "").toLowerCase().includes(q) ||
+    String(row[iToken] || "").toLowerCase().includes(q)
+  );
+
+  $("tableBody").innerHTML = hasil.map((row,index) => {
+    const detailId = "detail-" + index;
+
+    const jawaban = headers
+      .map((h,i) => ({h,v:row[i]}))
+      .filter(x => /^S[1-4]_\d+|^MTK_\d+/.test(x.h));
+
+    return `
+      <tr>
+        <td>${aman(row[iWaktu])}</td>
+        <td>${aman(row[iToken])}</td>
+        <td>${aman(row[iNama])}</td>
+        <td>${aman(row[iTotal])}</td>
+        <td>${aman(row[iIQ])}</td>
+        <td>${aman(row[iKategori])}</td>
+        <td>${aman(row[iMath])}</td>
+        <td>
+          <button onclick="lihatDetail('${detailId}')">
+            Lihat
+          </button>
+        </td>
+      </tr>
+      <tr id="${detailId}" hidden>
+        <td colspan="8">
+          <div class="detail">
+            <b>Rincian Jawaban Peserta</b>
+            <div class="answer-grid">
+              ${jawaban.map(x => `
+                <div class="answer">
+                  <b>${aman(x.h)}</b>
+                  ${aman(x.v || "-")}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  if (!hasil.length && peserta.length) {
+    $("message").textContent = "Peserta tidak ditemukan.";
+  } else if (hasil.length) {
+    $("message").textContent = "";
+  }
+}
+
+function lihatDetail(id) {
+  const el = $(id);
+  el.hidden = !el.hidden;
+}
+
+window.onload = function() {
+  if (CLIENT_ID.startsWith("GANTI_")) {
+    $("status").textContent = "Client ID belum diisi.";
+    return;
+  }
+
   google.accounts.id.initialize({
-    client_id: CLIENT_ID,
-    callback: handleCredential
+    client_id:CLIENT_ID,
+    callback:handleCredential
   });
 
   google.accounts.id.renderButton(
-    document.getElementById("googleButton"),
+    $("googleButton"),
     {
-      theme: "filled_blue",
-      size: "large",
-      shape: "rectangular",
-      text: "signin_with",
-      width: 280
+      theme:"filled_blue",
+      size:"large",
+      shape:"rectangular",
+      text:"signin_with",
+      width:280
     }
   );
 };
 </script>
+
 </body>
 </html>
