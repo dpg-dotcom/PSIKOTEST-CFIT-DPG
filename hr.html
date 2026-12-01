@@ -265,7 +265,7 @@ tr:last-child td {border-bottom:0}
             <th>IQ</th>
             <th>Kategori</th>
             <th>Skor Math</th>
-            <th>Detail</th>
+            <th id="detailHeader" hidden>Detail</th>
           </tr>
         </thead>
         <tbody id="tableBody"></tbody>
@@ -282,7 +282,8 @@ const CLIENT_ID = "466817413435-lopn47f7oscsj65rflkb14mutrmmekfh.apps.googleuser
 let idToken = "";
 let headers = [];
 let peserta = [];
-
+let role = "HR_VIEWER";
+  
 const $ = id => document.getElementById(id);
 
 function aman(value) {
@@ -322,7 +323,17 @@ async function handleCredential(response) {
 
     $("loginSection").style.display = "none";
     $("dashboard").style.display = "block";
-    $("account").textContent = "Login sebagai " + result.email;
+    role = result.role || "HR_VIEWER";
+
+const namaRole = {
+  HR_ADMIN: "HR Administrator",
+  HR_VIEWER: "HR Viewer",
+  PLANT_HEAD: "Plant Head"
+};
+
+$("account").textContent =
+  "Login sebagai " + result.email +
+  " | " + (namaRole[role] || role);
 
     await muatData();
 
@@ -346,9 +357,16 @@ async function muatData() {
       return;
     }
 
-    headers = result.headers || [];
-    peserta = result.data || [];
-    isiFilterKategori();
+    // Sinkronkan role berdasarkan respons backend.
+role = result.role || "HR_VIEWER";
+
+headers = result.headers || [];
+peserta = result.data || [];
+
+// Pastikan kolom Detail mengikuti role terbaru.
+$("detailHeader").hidden = role !== "HR_ADMIN";
+
+isiFilterKategori();
 
     $("totalPeserta").textContent = peserta.length;
     $("hasilPeserta").textContent = peserta.length;
@@ -386,8 +404,14 @@ function indexHeader(nama) {
     ).join("");
 }
 
+
 function tampilkanTabel() {
   const q = $("search").value.toLowerCase();
+
+  const isAdmin = role === "HR_ADMIN";
+
+  // Tampilkan kolom Detail hanya untuk HR Admin.
+  $("detailHeader").hidden = !isAdmin;
 
   const iWaktu = indexHeader("Waktu");
   const iToken = indexHeader("Token");
@@ -397,26 +421,57 @@ function tampilkanTabel() {
   const iKategori = indexHeader("Kategori");
   const iMath = indexHeader("Skor Math");
 
- const kategoriDipilih = $("filterKategori").value;
+  const kategoriDipilih = $("filterKategori").value;
 
-const hasil = peserta.filter(row => {
-  const cocokCari =
-    String(row[iNama] || "").toLowerCase().includes(q) ||
-    String(row[iToken] || "").toLowerCase().includes(q);
+  const hasil = peserta.filter(row => {
+    const cocokCari =
+      String(row[iNama] || "").toLowerCase().includes(q) ||
+      String(row[iToken] || "").toLowerCase().includes(q);
 
-  const cocokKategori =
-    !kategoriDipilih ||
-    String(row[iKategori] || "").trim() === kategoriDipilih;
+    const cocokKategori =
+      !kategoriDipilih ||
+      String(row[iKategori] || "").trim() === kategoriDipilih;
 
-  return cocokCari && cocokKategori;
-});
+    return cocokCari && cocokKategori;
+  });
 
-  $("tableBody").innerHTML = hasil.map((row,index) => {
+  $("tableBody").innerHTML = hasil.map((row, index) => {
     const detailId = "detail-" + index;
 
-    const jawaban = headers
-      .map((h,i) => ({h,v:row[i]}))
-      .filter(x => /^S[1-4]_\d+|^MTK_\d+/.test(x.h));
+    let detailButton = "";
+    let detailRow = "";
+
+    if (isAdmin) {
+      const jawaban = headers
+        .map((h, i) => ({ h, v: row[i] }))
+        .filter(x => /^S[1-4]_\d+|^MTK_\d+/.test(x.h));
+
+      detailButton = `
+        <td>
+          <button onclick="lihatDetail('${detailId}')">
+            Lihat
+          </button>
+        </td>
+      `;
+
+      detailRow = `
+        <tr id="${detailId}" hidden>
+          <td colspan="8">
+            <div class="detail">
+              <b>Rincian Jawaban Peserta</b>
+              <div class="answer-grid">
+                ${jawaban.map(x => `
+                  <div class="answer">
+                    <b>${aman(x.h)}</b>
+                    ${aman(x.v || "-")}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
 
     return `
       <tr>
@@ -427,27 +482,9 @@ const hasil = peserta.filter(row => {
         <td>${aman(row[iIQ])}</td>
         <td>${aman(row[iKategori])}</td>
         <td>${aman(row[iMath])}</td>
-        <td>
-          <button onclick="lihatDetail('${detailId}')">
-            Lihat
-          </button>
-        </td>
+        ${detailButton}
       </tr>
-      <tr id="${detailId}" hidden>
-        <td colspan="8">
-          <div class="detail">
-            <b>Rincian Jawaban Peserta</b>
-            <div class="answer-grid">
-              ${jawaban.map(x => `
-                <div class="answer">
-                  <b>${aman(x.h)}</b>
-                  ${aman(x.v || "-")}
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        </td>
-      </tr>
+      ${detailRow}
     `;
   }).join("");
 
@@ -455,6 +492,8 @@ const hasil = peserta.filter(row => {
     $("message").textContent = "Peserta tidak ditemukan.";
   } else if (hasil.length) {
     $("message").textContent = "";
+  } else {
+    $("message").textContent = "Belum ada hasil peserta.";
   }
 }
 
