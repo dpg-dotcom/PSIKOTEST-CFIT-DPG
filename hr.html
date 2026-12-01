@@ -4,8 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HR Dashboard - CFIT 3B</title>
+<title>HR Dashboard - Psikotes CFIT</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <style>
 :root {
@@ -188,6 +189,22 @@ tr:last-child td {border-bottom:0}
   .toolbar {align-items:stretch;flex-direction:column}
   
 }
+  .export-controls {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+.export-controls button {
+  white-space:nowrap;
+}
+
+@media(max-width:650px) {
+  .export-controls {
+    width:100%;
+    flex-direction:column;
+  }
+}
 </style>
 </head>
 
@@ -196,7 +213,7 @@ tr:last-child td {border-bottom:0}
 <section class="login-wrap" id="loginSection">
   <div class="login">
     <h1>HR Dashboard</h1>
-    <p>CFIT 3B — Sistem Pengelolaan Hasil Psikotes</p>
+    <p>Psikotes CFIT — Sistem Pengelolaan Hasil Psikotes</p>
     <p>Masuk menggunakan akun Google HR yang terdaftar.</p>
     <div id="googleButton"></div>
     <div id="status">Silakan login untuk melanjutkan.</div>
@@ -207,13 +224,12 @@ tr:last-child td {border-bottom:0}
   <header>
   <div class="header-brand">
 
-    <div class="logo-group">
-      <img src="assets/logos/dpg-logo.webp" alt="Logo DPG">
-      <img src="assets/logos/mulia-logo.webp" alt="Logo Mulia">
-    </div>
+  <div class="logo-group">
+  <img src="assets/logos/dpg-logo.webp" alt="Logo DPG">
+</div>
 
     <div class="header-title">
-      <h2>CFIT 3B | HR Dashboard</h2>
+      <h2>Psikotes CFIT | HR Dashboard</h2>
       <small id="account"></small>
     </div>
 
@@ -250,6 +266,17 @@ tr:last-child td {border-bottom:0}
       <option value="">Semua Kategori IQ</option>
     </select>
   </div>
+    <div class="export-controls">
+  <button onclick="exportExcel(false)">
+    Export Rekap Excel
+  </button>
+
+  <button id="btnExportDetail"
+    onclick="exportExcel(true)"
+    hidden>
+    Export Detail Excel
+  </button>
+</div>
 </div>
 
     <div id="message">Memuat data...</div>
@@ -324,6 +351,7 @@ async function handleCredential(response) {
     $("loginSection").style.display = "none";
     $("dashboard").style.display = "block";
     role = result.role || "HR_VIEWER";
+    $("btnExportDetail").hidden = role !== "HR_ADMIN";
 
 const namaRole = {
   HR_ADMIN: "HR Administrator",
@@ -500,6 +528,78 @@ function tampilkanTabel() {
 function lihatDetail(id) {
   const el = $(id);
   el.hidden = !el.hidden;
+}
+  
+function exportExcel(includeDetails = false) {
+  if (typeof XLSX === "undefined") {
+    alert("Library Excel belum berhasil dimuat.");
+    return;
+  }
+
+  // Detail jawaban hanya boleh diekspor oleh HR Admin.
+  if (includeDetails && role !== "HR_ADMIN") {
+    alert("Anda tidak memiliki akses ekspor detail.");
+    return;
+  }
+
+  const q = $("search").value.trim().toLowerCase();
+  const kategoriDipilih = $("filterKategori").value;
+
+  const iToken = indexHeader("Token");
+  const iNama = indexHeader("Nama");
+  const iKategori = indexHeader("Kategori");
+
+  // Mengikuti pencarian dan filter dashboard.
+  const hasilFilter = peserta.filter(row => {
+    const cocokCari =
+      String(row[iNama] || "").toLowerCase().includes(q) ||
+      String(row[iToken] || "").toLowerCase().includes(q);
+
+    const cocokKategori =
+      !kategoriDipilih ||
+      String(row[iKategori] || "").trim() === kategoriDipilih;
+
+    return cocokCari && cocokKategori;
+  });
+
+  if (!hasilFilter.length) {
+    alert("Tidak ada data peserta untuk diekspor.");
+    return;
+  }
+
+  // Rekap hanya mengambil tujuh kolom ringkasan.
+  const jumlahKolom = includeDetails ? headers.length : 7;
+  const headerExcel = headers.slice(0, jumlahKolom);
+
+  const dataExcel = hasilFilter.map(row =>
+    row.slice(0, jumlahKolom)
+  );
+
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    headerExcel,
+    ...dataExcel
+  ]);
+
+  // Lebar kolom agar data lebih mudah dibaca.
+  worksheet["!cols"] = headerExcel.map((h, i) => ({
+    wch: i < 3 ? 22 : 15
+  }));
+
+  const workbook = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    includeDetails ? "Detail Jawaban" : "Rekap Hasil"
+  );
+
+  const tanggal = new Date().toISOString().slice(0, 10);
+
+  const namaFile = includeDetails
+    ? `CFIT3B_Detail_${tanggal}.xlsx`
+    : `CFIT3B_Rekap_${tanggal}.xlsx`;
+
+  XLSX.writeFile(workbook, namaFile);
 }
 
 window.onload = function() {
