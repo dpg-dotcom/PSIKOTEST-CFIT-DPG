@@ -71,6 +71,32 @@ header {
 }
 header h2 {margin:0;font-size:21px}
 header small {color:var(--muted)}
+
+.header-brand {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+}
+
+.logo-group {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-shrink:0;
+}
+
+.logo-group img {
+  width:46px;
+  height:46px;
+  object-fit:contain;
+}
+
+.header-title {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
 main {width:min(1400px,94%);margin:30px auto}
 .cards {
   display:grid;
@@ -153,12 +179,22 @@ tr:last-child td {border-bottom:0}
 
 <section id="dashboard">
   <header>
-    <div>
+  <div class="header-brand">
+
+    <div class="logo-group">
+      <img src="assets/logos/dpg-logo.webp" alt="Logo DPG">
+      <img src="assets/logos/mulia-logo.webp" alt="Logo Mulia">
+    </div>
+
+    <div class="header-title">
       <h2>CFIT 3B | HR Dashboard</h2>
       <small id="account"></small>
     </div>
-    <button onclick="muatData()">Muat Ulang</button>
-  </header>
+
+  </div>
+
+  <button onclick="muatData()">Muat Ulang</button>
+</header>
 
   <main>
     <div class="cards">
