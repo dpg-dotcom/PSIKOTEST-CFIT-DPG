@@ -831,17 +831,15 @@ async function exportExcel(includeDetails = false) {
       size: 16,
       color: { argb: "FFFFFFFF" }
     };
-    sheet.getCell("A1").alignment = {
+    sheet.getCell("B1").alignment = {
       vertical: "middle",
       horizontal: "center"
     };
-    sheet.getCell("A1").fill = {
+    sheet.getCell("B1").fill = {
       type: "pattern",
       pattern: "solid",
       fgColor: { argb: "FF172338" }
     };
-    sheet.getRow(1).height = 32;
-
     sheet.mergeCells(2, 1, 2, lastCol);
     sheet.getCell("A2").value = includeDetails
       ? "LAPORAN DETAIL JAWABAN PSIKOTES CFIT"
